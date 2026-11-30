@@ -1,0 +1,94 @@
+
+-- ANTI SLAP PRO
+-- Experimental local GUI
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local player = Players.LocalPlayer
+
+local enabled = false
+local connection
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "AntiSlapPro"
+gui.ResetOnSpawn = false
+gui.Parent = game:GetService("CoreGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(250, 140)
+frame.Position = UDim2.new(0.5, -125, 0.4, 0)
+frame.BackgroundColor3 = Color3.fromRGB(18, 21, 30)
+frame.Active = true
+frame.Draggable = true
+frame.Parent = gui
+
+Instance.new("UICorner", frame).CornerRadius =
+    UDim.new(0, 12)
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 170, 255)
+stroke.Thickness = 2
+stroke.Parent = frame
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 45)
+title.BackgroundTransparency = 1
+title.Text = "ANTI SLAP PRO"
+title.TextColor3 = Color3.fromRGB(0, 190, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+title.Parent = frame
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(0.86, 0, 0, 48)
+button.Position = UDim2.new(0.07, 0, 0, 72)
+button.BackgroundColor3 = Color3.fromRGB(170, 45, 55)
+button.Text = "ANTI SLAP: OFF"
+button.TextColor3 = Color3.new(1, 1, 1)
+button.Font = Enum.Font.GothamBold
+button.TextSize = 15
+button.Parent = frame
+
+Instance.new("UICorner", button).CornerRadius =
+    UDim.new(0, 9)
+
+button.MouseButton1Click:Connect(function()
+    enabled = not enabled
+
+    button.Text = enabled and
+        "ANTI SLAP: ON" or "ANTI SLAP: OFF"
+
+    button.BackgroundColor3 = enabled and
+        Color3.fromRGB(30, 160, 90) or
+        Color3.fromRGB(170, 45, 55)
+
+    if connection then
+        connection:Disconnect()
+        connection = nil
+    end
+
+    if enabled then
+        connection = RunService.Heartbeat:Connect(function()
+            local character = player.Character
+            local humanoid = character and
+                character:FindFirstChildOfClass("Humanoid")
+
+            if humanoid then
+                humanoid.AutoRotate = true
+            end
+        end)
+    end
+end)
+
+player.CharacterAdded:Connect(function()
+    enabled = false
+
+    if connection then
+        connection:Disconnect()
+        connection = nil
+    end
+
+    button.Text = "ANTI SLAP: OFF"
+    button.BackgroundColor3 =
+        Color3.fromRGB(170, 45, 55)
+end)
