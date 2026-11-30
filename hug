@@ -1,0 +1,237 @@
+-- [[ سكربت اختيار لاعب من السيرفر وحضنه مع حركة - Hug Selector ]]
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+local function getGuiParent()
+	local ok, res = pcall(function()
+		return gethui and gethui() or CoreGui
+	end)
+	return (ok and res) or PlayerGui
+end
+
+local parentGui = getGuiParent()
+local old = parentGui:FindFirstChild("HugSelectorGui")
+if old then
+	old:Destroy()
+end
+
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "HugSelectorGui"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = parentGui
+
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 300, 0, 265)
+MainFrame.Position = UDim2.new(0.5, -150, 0.3, -120)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 17, 26)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Parent = ScreenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 10)
+
+local Stroke = Instance.new("UIStroke")
+Stroke.Color = Color3.fromRGB(240, 100, 160)
+Stroke.Thickness = 1.5
+Stroke.Parent = MainFrame
+
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1, -24, 0, 28)
+Title.Position = UDim2.new(0, 12, 0, 6)
+Title.BackgroundTransparency = 1
+Title.Text = "اختيار لاعب وحضنه"
+Title.TextColor3 = Color3.fromRGB(255, 232, 243)
+Title.TextSize = 14
+Title.Font = Enum.Font.GothamBold
+Title.TextXAlignment = Enum.TextXAlignment.Right
+Title.Parent = MainFrame
+
+local Status = Instance.new("TextLabel")
+Status.Size = UDim2.new(1, -24, 0, 20)
+Status.Position = UDim2.new(0, 12, 0, 34)
+Status.BackgroundTransparency = 1
+Status.Text = "اختر لاعباً من القائمة بالأسفل"
+Status.TextColor3 = Color3.fromRGB(190, 178, 200)
+Status.TextSize = 11
+Status.Font = Enum.Font.Gotham
+Status.TextXAlignment = Enum.TextXAlignment.Right
+Status.Parent = MainFrame
+
+local RefreshBtn = Instance.new("TextButton")
+RefreshBtn.Size = UDim2.new(1, -24, 0, 28)
+RefreshBtn.Position = UDim2.new(0, 12, 0, 58)
+RefreshBtn.BackgroundColor3 = Color3.fromRGB(45, 36, 58)
+RefreshBtn.TextColor3 = Color3.fromRGB(240, 230, 250)
+RefreshBtn.Text = "تحديث قائمة اللاعبين"
+RefreshBtn.TextSize = 12
+RefreshBtn.Font = Enum.Font.GothamBold
+RefreshBtn.Parent = MainFrame
+Instance.new("UICorner", RefreshBtn).CornerRadius = UDim.new(0, 7)
+
+local ListFrame = Instance.new("ScrollingFrame")
+ListFrame.Size = UDim2.new(1, -24, 0, 118)
+ListFrame.Position = UDim2.new(0, 12, 0, 92)
+ListFrame.BackgroundColor3 = Color3.fromRGB(28, 23, 38)
+ListFrame.BorderSizePixel = 0
+ListFrame.ScrollBarThickness = 4
+ListFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+ListFrame.Parent = MainFrame
+Instance.new("UICorner", ListFrame).CornerRadius = UDim.new(0, 7)
+
+local Layout = Instance.new("UIListLayout")
+Layout.Padding = UDim.new(0, 5)
+Layout.SortOrder = Enum.SortOrder.LayoutOrder
+Layout.Parent = ListFrame
+
+local Padding = Instance.new("UIPadding")
+Padding.PaddingTop = UDim.new(0, 6)
+Padding.PaddingBottom = UDim.new(0, 6)
+Padding.PaddingLeft = UDim.new(0, 6)
+Padding.PaddingRight = UDim.new(0, 6)
+Padding.Parent = ListFrame
+
+local StopBtn = Instance.new("TextButton")
+StopBtn.Size = UDim2.new(1, -24, 0, 36)
+StopBtn.Position = UDim2.new(0, 12, 0, 218)
+StopBtn.BackgroundColor3 = Color3.fromRGB(190, 55, 115)
+StopBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+StopBtn.Text = "فك الحضن"
+StopBtn.TextSize = 13
+StopBtn.Font = Enum.Font.GothamBold
+StopBtn.Parent = MainFrame
+Instance.new("UICorner", StopBtn).CornerRadius = UDim.new(0, 7)
+
+-- سحب الواجهة
+do
+	local dragging, dragStart, startPos
+	MainFrame.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = MainFrame.Position
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+			local delta = input.Position - dragStart
+			MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+		end
+	end)
+end
+
+local targetPlayer = nil
+local hugging = false
+local animClock = 0
+
+local function stopHugging(msg)
+	hugging = false
+	targetPlayer = nil
+	animClock = 0
+	local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	if myRoot then
+		myRoot.AssemblyLinearVelocity = Vector3.zero
+		myRoot.AssemblyAngularVelocity = Vector3.zero
+	end
+	if msg then
+		Status.Text = msg
+	end
+end
+
+local function rebuildPlayerList()
+	for _, child in ipairs(ListFrame:GetChildren()) do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+
+	local others = {}
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr ~= LocalPlayer then
+			table.insert(others, plr)
+		end
+	end
+
+	table.sort(others, function(a, b)
+		return string.lower(a.DisplayName) < string.lower(b.DisplayName)
+	end)
+
+	for i, plr in ipairs(others) do
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(1, -4, 0, 28)
+		btn.LayoutOrder = i
+		btn.BackgroundColor3 = Color3.fromRGB(42, 35, 56)
+		btn.TextColor3 = Color3.fromRGB(245, 240, 255)
+		btn.Text = plr.DisplayName .. " (@" .. plr.Name .. ")"
+		btn.TextSize = 11
+		btn.Font = Enum.Font.GothamBold
+		btn.TextTruncate = Enum.TextTruncate.AtEnd
+		btn.Parent = ListFrame
+		Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+
+		btn.MouseButton1Click:Connect(function()
+			targetPlayer = plr
+			hugging = true
+			animClock = 0
+			Status.Text = "يحضن: " .. plr.DisplayName
+		end)
+	end
+
+	task.wait()
+	ListFrame.CanvasSize = UDim2.new(0, 0, 0, Layout.AbsoluteContentSize.Y + 12)
+end
+
+RefreshBtn.MouseButton1Click:Connect(rebuildPlayerList)
+StopBtn.MouseButton1Click:Connect(function()
+	stopHugging("تم فك الحضن")
+end)
+
+Players.PlayerAdded:Connect(rebuildPlayerList)
+Players.PlayerRemoving:Connect(function(plr)
+	if plr == targetPlayer then
+		stopHugging("اللاعب غادر السيرفر")
+	end
+	rebuildPlayerList()
+end)
+
+rebuildPlayerList()
+
+RunService.Heartbeat:Connect(function(dt)
+	if not hugging or not targetPlayer then return end
+	if not targetPlayer.Parent then
+		stopHugging("اللاعب غادر السيرفر")
+		return
+	end
+
+	local myChar = LocalPlayer.Character
+	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+
+	local tChar = targetPlayer.Character
+	local tRoot = tChar and tChar:FindFirstChild("HumanoidRootPart")
+
+	if not myRoot or not myHum or myHum.Health <= 0 or not tRoot then
+		return
+	end
+
+	animClock += dt * 4.5
+	local squeezeZ = -1.35 + (math.sin(animClock) * 0.16)
+	local swayX = math.cos(animClock * 0.5) * 0.08
+	local tiltPitch = math.sin(animClock) * 0.06
+
+	pcall(function()
+		local basePos = tRoot.CFrame * CFrame.new(swayX, 0, squeezeZ)
+		local lookAtPos = Vector3.new(tRoot.Position.X, basePos.Position.Y, tRoot.Position.Z)
+		myRoot.CFrame = CFrame.lookAt(basePos.Position, lookAtPos) * CFrame.Angles(tiltPitch, 0, 0)
+		myRoot.AssemblyLinearVelocity = Vector3.zero
+		myRoot.AssemblyAngularVelocity = Vector3.zero
+	end)
+end)
